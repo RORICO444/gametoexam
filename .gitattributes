@@ -1,0 +1,2 @@
+*.asset filter=lfs diff=lfs merge=lfs -text
+Assets/Fonts/.ingnore/SmileySans-Oblique[[:space:]]SDF.asset filter=lfs diff=lfs merge=lfs -text
