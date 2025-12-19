@@ -16,9 +16,9 @@ public class UIManager : MonoBehaviour
     public static UIManager Instance { get; private set; }
 
     [Header("战斗对话框")]
-    [SerializeField] private GameObject battleDialogBox;          // 对话框背景
-    [SerializeField] private TextMeshProUGUI dialogText;          // 对话框文本
-    [SerializeField] private float typingSpeed = 0.03f;           // 打字速度
+    [SerializeField] private GameObject battleDialogBox;          
+    [SerializeField] private TextMeshProUGUI dialogText;         
+    [SerializeField] private float typingSpeed = 0.03f;           
     
     [Header("Action Buttons")]
     public Button AttackButton;
@@ -29,8 +29,8 @@ public class UIManager : MonoBehaviour
     public TextMeshProUGUI TurnText;
 
     [Header("角色状态面板")]
-    [SerializeField] private GameObject playerPanel;     // 玩家Panel
-    [SerializeField] private GameObject enemyPanel;      // 敌人Panel
+    [SerializeField] private GameObject playerPanel; 
+    [SerializeField] private GameObject enemyPanel;    
     
     [Header("角色UI组件")]
     [SerializeField] private Image playerPortrait;
@@ -44,10 +44,10 @@ public class UIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI enemyHealthText;
     
     [Header("技能UI")]
-    [SerializeField] private GameObject skillPanel; // 技能选择面板
-    [SerializeField] private Button[] skillSelectionButtons; // 技能选择按钮
-    [SerializeField] private TextMeshProUGUI skillDescriptionText; // 技能描述文本
-    [SerializeField] private GameObject manaIndicator; // 魔力指示器（替代冷却）
+    [SerializeField] private GameObject skillPanel;
+    [SerializeField] private Button[] skillSelectionButtons; 
+    [SerializeField] private TextMeshProUGUI skillDescriptionText;
+    [SerializeField] private GameObject manaIndicator; 
 
     [Header("魔力UI组件")]
     [SerializeField] private Slider playerManaSlider;    // 玩家魔力条
@@ -415,15 +415,29 @@ public class UIManager : MonoBehaviour
             Debug.Log($"找到 {skillSelectionButtons.Length} 个技能按钮");
         }
     }
-
     /// <summary>
     /// 显示对话框文字（宝可梦风格逐字显示）
     /// </summary>
     public void Log(string message)
     {
+        // 检查对话框是否应该显示
+        if (battleDialogBox == null || dialogText == null)
+        {
+            Debug.LogWarning("对话框组件未设置，无法显示消息");
+            return;
+        }
+    
+        // 如果对话框未激活，先激活它
+        if (!battleDialogBox.activeSelf)
+        {
+            battleDialogBox.SetActive(true);
+            Debug.Log("激活对话框");
+        }
+    
         // 将消息加入队列
         messageQueue.Enqueue(message);
-        
+        Debug.Log($"加入消息队列: {message} (队列长度: {messageQueue.Count})");
+    
         // 如果当前没有在打字，开始显示下一条消息
         if (!isTyping && !isWaitingForClick)
         {
@@ -540,31 +554,7 @@ public class UIManager : MonoBehaviour
             isProcessingClick = false;
         }
     }
-
-    /// <summary>
-    /// 立即显示消息（跳过打字效果）
-    /// </summary>
-    public void LogImmediate(string message)
-    {
-        // 清空队列中的当前显示
-        if (isTyping && typingCoroutine != null)
-        {
-            StopCoroutine(typingCoroutine);
-            isTyping = false;
-            currentMessage = "";
-        }
-        
-        isWaitingForClick = false;
-        
-        if (dialogText != null)
-        {
-            dialogText.text = message;
-        }
-        
-        // 等待点击继续
-        isWaitingForClick = true;
-    }
-
+    
     /// <summary>
     /// 显示战斗结果
     /// </summary>
@@ -586,103 +576,117 @@ public class UIManager : MonoBehaviour
     /// </summary>
     public void ClearDialog()
     {
-        if (dialogText != null)
-        {
-            dialogText.text = "";
-        }
-        
-        // 清空消息队列
-        messageQueue.Clear();
-        
+        Debug.Log("清空对话框");
+    
         // 停止协程
         if (typingCoroutine != null)
         {
             StopCoroutine(typingCoroutine);
-            isTyping = false;
+            typingCoroutine = null;
         }
-        
+    
+        // 清空文本
+        if (dialogText != null)
+        {
+            dialogText.text = "";
+        }
+    
+        // 清空消息队列
+        messageQueue.Clear();
+    
         // 重置所有状态
+        isTyping = false;
         isWaitingForClick = false;
         isBattleEnding = false;
         currentMessage = "";
         isProcessingClick = false;
+    
+        // 关闭对话框
+        if (battleDialogBox != null)
+        {
+            battleDialogBox.SetActive(false);
+            Debug.Log("对话框已关闭");
+        }
     }
 
     public void EnableBattlePanel(bool enable)
+{
+    Debug.Log($"启用战斗面板: {enable}");
+    
+    if (AttackButton != null) 
     {
-        Debug.Log($"启用战斗面板: {enable}");
-        
-        if (AttackButton != null) 
-        {
-            AttackButton.gameObject.SetActive(enable);
-            Debug.Log($"攻击按钮: {AttackButton.gameObject.activeSelf}");
-        }
-        
-        if (DefendButton != null) 
-        {
-            DefendButton.gameObject.SetActive(enable);
-            Debug.Log($"防御按钮: {DefendButton.gameObject.activeSelf}");
-        }
-        
-        if (SkillButton != null) 
-        {
-            SkillButton.gameObject.SetActive(enable);
-            Debug.Log($"技能按钮: {SkillButton.gameObject.activeSelf}");
-        }
-        
-        if (TurnText != null) 
-        {
-            TurnText.gameObject.SetActive(enable);
-            Debug.Log($"回合文本: {TurnText.gameObject.activeSelf}");
-        }
-        
-        // 控制角色面板
-        if (playerPanel != null) 
-        {
-            playerPanel.SetActive(enable);
-            Debug.Log($"玩家面板: {playerPanel.activeSelf}");
-        }
-        
-        if (enemyPanel != null) 
-        {
-            enemyPanel.SetActive(enable);
-            Debug.Log($"敌人面板: {enemyPanel.activeSelf}");
-        }
-        
-        // 控制对话框
-        if (battleDialogBox != null) 
-        {
-            battleDialogBox.SetActive(enable);
-            Debug.Log($"对话框: {battleDialogBox.activeSelf}");
-        }
-        
-        if (skillPanel != null) 
-        {
-            skillPanel.SetActive(false);
-            Debug.Log($"技能面板: {skillPanel.activeSelf}");
-        }
-        
-        // 控制魔力UI
-        if (playerManaSlider != null) 
-        {
-            playerManaSlider.gameObject.SetActive(enable);
-            Debug.Log($"魔力条: {playerManaSlider.gameObject.activeSelf}");
-        }
-        
-        if (playerManaText != null) 
-        {
-            playerManaText.gameObject.SetActive(enable);
-            Debug.Log($"魔力文本: {playerManaText.gameObject.activeSelf}");
-        }
-        
-        // 如果启用，清空对话框
-        if (enable)
-        {
-            ClearDialog();
-            // 显示初始消息
-            Log("战斗开始！");
-        }
+        AttackButton.gameObject.SetActive(enable);
+        AttackButton.interactable = enable; // 确保按钮可交互
+        Debug.Log($"攻击按钮: {AttackButton.gameObject.activeSelf}, 可交互: {AttackButton.interactable}");
     }
+    
+    if (DefendButton != null) 
+    {
+        DefendButton.gameObject.SetActive(enable);
+        DefendButton.interactable = enable; // 确保按钮可交互
+        Debug.Log($"防御按钮: {DefendButton.gameObject.activeSelf}, 可交互: {DefendButton.interactable}");
+    }
+    
+    if (SkillButton != null) 
+    {
+        SkillButton.gameObject.SetActive(enable);
+        SkillButton.interactable = enable; // 确保按钮可交互
+        Debug.Log($"技能按钮: {SkillButton.gameObject.activeSelf}, 可交互: {SkillButton.interactable}");
+    }
+    
+    if (TurnText != null) 
+    {
+        TurnText.gameObject.SetActive(enable);
+        Debug.Log($"回合文本: {TurnText.gameObject.activeSelf}");
+    }
+    
+    // 控制角色面板
+    if (playerPanel != null) 
+    {
+        playerPanel.SetActive(enable);
+        Debug.Log($"玩家面板: {playerPanel.activeSelf}");
+    }
+    
+    if (enemyPanel != null) 
+    {
+        enemyPanel.SetActive(enable);
+        Debug.Log($"敌人面板: {enemyPanel.activeSelf}");
+    }
+    
+    // 控制对话框
+    if (battleDialogBox != null) 
+    {
+        battleDialogBox.SetActive(enable);
+        Debug.Log($"对话框: {battleDialogBox.activeSelf}");
+    }
+    
+    if (skillPanel != null) 
+    {
+        skillPanel.SetActive(false); // 始终确保技能面板关闭
+        Debug.Log($"技能面板: {skillPanel.activeSelf}");
+    }
+    
+    // 控制魔力UI
+    if (playerManaSlider != null) 
+    {
+        playerManaSlider.gameObject.SetActive(enable);
+        Debug.Log($"魔力条: {playerManaSlider.gameObject.activeSelf}");
+    }
+    
+    if (playerManaText != null) 
+    {
+        playerManaText.gameObject.SetActive(enable);
+        Debug.Log($"魔力文本: {playerManaText.gameObject.activeSelf}");
+    }
+    
+    // 如果启用，清空对话框
+    if (enable)
+    {
+        ClearDialog();
+        // 显示初始消息
+        Log("战斗开始！");
+    }
+}
 
     public void UpdateTurnIndicator(Character current)
     {
@@ -908,38 +912,6 @@ public class UIManager : MonoBehaviour
     
         Debug.Log("技能选择面板已显示");
     }
-    
-    /// <summary>
-    /// 查找技能描述文本组件
-    /// </summary>
-    private void FindSkillDescriptionText()
-    {
-        if (skillPanel == null) return;
-    
-        // 在技能面板下查找所有TextMeshProUGUI组件
-        TextMeshProUGUI[] texts = skillPanel.GetComponentsInChildren<TextMeshProUGUI>(true);
-        Debug.Log($"在技能面板下找到 {texts.Length} 个文本组件");
-    
-        foreach (var text in texts)
-        {
-            Debug.Log($"找到文本组件: {text.name}");
-            if (text.name == "SkillDescription" || text.name.Contains("Description") || 
-                text.name.Contains("Desc") || text.name.Contains("技能描述"))
-            {
-                skillDescriptionText = text;
-                Debug.Log($"找到技能描述文本: {text.name}");
-                break;
-            }
-        }
-    
-        // 如果没有找到特定的技能描述文本，使用第一个找到的文本
-        if (skillDescriptionText == null && texts.Length > 0)
-        {
-            skillDescriptionText = texts[0];
-            Debug.Log($"使用第一个找到的文本作为技能描述: {skillDescriptionText.name}");
-        }
-    }
-
     public void HideSkillSelection()
     {
         if (skillPanel != null)
@@ -1224,34 +1196,6 @@ private void OnSkillSelected(SkillType skill)
         StartCoroutine(ResetSkillSelectionState());
     }
 }
-
-    /// <summary>
-    /// 显示技能解锁提示
-    /// </summary>
-    public void ShowSkillUnlockNotification(string skillName)
-    {
-        Log($"🎉 学会了新技能: {skillName}！");
-    }
-    
-    /// <summary>
-    /// 显示魔力恢复提示
-    /// </summary>
-    public void ShowManaRestoreNotification(string characterName, int restoreAmount, int currentMana)
-    {
-        Log($"{characterName} 恢复了 {restoreAmount} 点魔力，当前魔力: {currentMana}");
-    }
-    
-    /// <summary>
-    /// 设置当前玩家（用于更新魔力UI）
-    /// </summary>
-    public void SetCurrentPlayer(Character player)
-    {
-        currentPlayer = player;
-        if (player != null)
-        {
-            UpdateManaUI(player);
-        }
-    }
     
     /// <summary>
     /// 获取技能面板状态

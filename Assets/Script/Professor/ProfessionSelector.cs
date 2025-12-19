@@ -40,6 +40,11 @@ public class ProfessionSelector : MonoBehaviour, Interactable
         gameObject.SetActive(false);
         
         Debug.Log($"已选择职业: {professionName}");
+        foreach ( SkillType skill in startingSkills )
+        {
+            BattleManager.Instance.UnlockPlayerSkill(skill);
+            
+        }
     }
     
     private void ApplyToAllPlayers(RewardAttributes reward)

@@ -57,6 +57,8 @@ public class BattleManager : MonoBehaviour
     /*=====  战斗结果 =====*/
     private bool playerWin = false;
     private bool battleEnded = false;
+    
+    private List<SkillType> alreadyShownSkills = new List<SkillType>();
 
     /*=====  单例初始化 =====*/
     private void Awake()
@@ -93,139 +95,274 @@ public class BattleManager : MonoBehaviour
     }
 
     /*=====  开始战斗 =====*/
-    public void StartBattle(List<Character> players, List<Character> enemies)
+public void StartBattle(List<Character> players, List<Character> enemies)
+{
+    Debug.Log("=== BattleManager.StartBattle 开始 ===");
+
+    
+    // 重置状态
+    battleEnded = false;
+    playerWin = false;
+    alreadyShownSkills.Clear();
+    ResetBattleButtons();
+
+    // 停止所有可能还在运行的协程
+    StopAllCoroutines();
+
+    // 清理之前的战斗状态
+    CleanupPreviousBattle();
+
+    // 安全检查
+    if (UIManager.Instance == null)
     {
-        Debug.Log("=== BattleManager.StartBattle 开始 ===");
-
-        // 重置状态
-        battleEnded = false;
-        playerWin = false;
-        InitializeEnemyStateMachines();
-
-        // 停止所有可能还在运行的协程
-        StopAllCoroutines();
-
-        // 清理之前的战斗状态
-        CleanupPreviousBattle();
-
-        // 安全检查
-        if (UIManager.Instance == null)
-        {
-            Debug.LogError("Cannot start battle: UIManager not found!");
-            return;
-        }
-
-        // 获取UI引用
-        GetUIRefsFromUIManager();
-
-        Debug.Log($"UI引用: AttackButton={attackButton != null}, TurnText={turnText != null}");
-
-        if (attackButton == null || turnText == null)
-        {
-            Debug.LogError("Battle UI components not found! Make sure UI is properly set up.");
-            return;
-        }
-
-        // 设置新的队伍（确保列表不为空）
-        if (players != null)
-        {
-            playerParty.Clear();
-            playerParty.AddRange(players);
-        }
-        else
-        {
-            playerParty = new List<Character>();
-            Debug.LogWarning("传入的玩家队伍为null，使用空列表");
-        }
-
-        if (enemies != null)
-        {
-            enemyParty.Clear();
-            enemyParty.AddRange(enemies);
-        }
-        else
-        {
-            enemyParty = new List<Character>();
-            Debug.LogWarning("传入的敌人队伍为null，使用空列表");
-        }
-
-        // 检查队伍是否有效
-        if (playerParty.Count == 0)
-        {
-            Debug.LogError("Player party is empty!");
-            return;
-        }
-
-        if (enemyParty.Count == 0)
-        {
-            Debug.LogError("Enemy party is empty!");
-            return;
-        }
-
-        Debug.Log($"队伍确认: 玩家 {playerParty.Count} 人, 敌人 {enemyParty.Count} 人");
-
-        // 初始化角色
-        InitializeCharacters();
-        
-        currentPlayerIndex = 0;
-        currentEnemyIndex = 0;
-        battleActive = true;
-        battleState = BattleState.PlayerTurn;
-
-        Debug.Log("准备启用战斗UI");
-
-        // 打开 UI
-        UIManager.Instance.EnableBattlePanel(true);
-        UpdateTurnIndicator();
-
-        // 初始化角色面板
-        InitializeCharacterPanels();
-        
-        InitializePlayerSkills(); 
-
-        // 设置按钮回调
-        SetupButtonListeners();
-
-        // 输出战斗开始日志
-        UIManager.Instance.Log("=== 战斗开始 ===");
-        UIManager.Instance.Log($"玩家队伍: {playerParty.Count} 人");
-        UIManager.Instance.Log($"敌人队伍: {enemyParty.Count} 人");
-
-        Debug.Log("=== BattleManager.StartBattle 完成 ===");
+        Debug.LogError("Cannot start battle: UIManager not found!");
+        return;
     }
 
-    /*=====  初始化敌人状态机 =====*/
-    private void InitializeEnemyStateMachines()
+    // 获取UI引用
+    GetUIRefsFromUIManager();
+
+    Debug.Log($"UI引用: AttackButton={attackButton != null}, TurnText={turnText != null}");
+
+    if (attackButton == null || turnText == null)
     {
-        enemyStateMachines.Clear();
+        Debug.LogError("Battle UI components not found! Make sure UI is properly set up.");
+        return;
+    }
 
-        foreach (var enemy in enemyParty)
+    // 设置新的队伍（确保列表不为空）
+    if (players != null)
+    {
+        playerParty.Clear();
+        playerParty.AddRange(players);
+    }
+    else
+    {
+        playerParty = new List<Character>();
+        Debug.LogWarning("传入的玩家队伍为null，使用空列表");
+    }
+
+    if (enemies != null)
+    {
+        enemyParty.Clear();
+        enemyParty.AddRange(enemies);
+    }
+    else
+    {
+        enemyParty = new List<Character>();
+        Debug.LogWarning("传入的敌人队伍为null，使用空列表");
+    }
+
+    // 检查队伍是否有效
+    if (playerParty.Count == 0)
+    {
+        Debug.LogError("Player party is empty!");
+        return;
+    }
+
+    if (enemyParty.Count == 0)
+    {
+        Debug.LogError("Enemy party is empty!");
+        return;
+    }
+
+    Debug.Log($"队伍确认: 玩家 {playerParty.Count} 人, 敌人 {enemyParty.Count} 人");
+
+    // 初始化角色
+    InitializeCharacters();
+    
+    
+    currentPlayerIndex = 0;
+    currentEnemyIndex = 0;
+    battleActive = true;
+    battleState = BattleState.PlayerTurn;
+
+    Debug.Log("准备启用战斗UI");
+
+    // 打开 UI
+    UIManager.Instance.EnableBattlePanel(true);
+    UpdateTurnIndicator();
+
+    // 初始化角色面板
+    InitializeCharacterPanels();
+    
+    // 初始化角色技能
+    InitializePlayerSkills(); 
+
+    // 设置按钮回调
+    SetupButtonListeners();
+    
+    // 确保所有按钮可交互
+    if (attackButton != null)
+    {
+        attackButton.interactable = true;
+        Debug.Log("攻击按钮已设置为可交互");
+    }
+    if (defendButton != null)
+    {
+        defendButton.interactable = true;
+        Debug.Log("防御按钮已设置为可交互");
+    }
+    if (UIManager.Instance != null && UIManager.Instance.SkillButton != null)
+    {
+        UIManager.Instance.SkillButton.interactable = true;
+        Debug.Log("技能按钮已设置为可交互");
+    }
+    InitializeEnemyStateMachines();
+
+    // 输出战斗开始日志
+    UIManager.Instance.Log("=== 战斗开始 ===");
+    UIManager.Instance.Log($"玩家队伍: {playerParty.Count} 人");
+    UIManager.Instance.Log($"敌人队伍: {enemyParty.Count} 人");
+    Debug.Log($"开始初始化敌人状态机，敌人数量: {enemyParty?.Count ?? 0}");
+
+    Debug.Log("=== BattleManager.StartBattle 完成 ===");
+}
+
+    /*=====  初始化敌人状态机 =====*/
+private void InitializeEnemyStateMachines()
+{
+    enemyStateMachines.Clear();
+    
+    Debug.Log($"开始初始化敌人状态机，敌人数量: {enemyParty?.Count ?? 0}");
+    
+    // 检查enemyParty是否为空
+    if (enemyParty == null || enemyParty.Count == 0)
+    {
+        Debug.LogWarning("敌人队伍为空，无法初始化状态机");
+        return;
+    }
+    
+    int initializedCount = 0;
+    
+    for (int i = 0; i < enemyParty.Count; i++)
+    {
+        Character enemy = enemyParty[i];
+        
+        if (enemy == null)
         {
-            if (enemy != null)
+            Debug.LogWarning($"敌人队伍中第{i}个角色为空");
+            continue;
+        }
+        
+        Debug.Log($"初始化敌人 {i}: {enemy.name}");
+        
+        try
+        {
+            // 1. 检查是否已有状态机组件
+            EnemyStateMachine stateMachine = enemy.GetComponent<EnemyStateMachine>();
+            
+            // 2. 如果没有，根据类型添加
+            if (stateMachine == null)
             {
-                // 检查敌人是否有状态机组件
-                EnemyStateMachine stateMachine = enemy.GetComponent<EnemyStateMachine>();
-
-                if (stateMachine == null)
+                Debug.Log($"{enemy.name} 没有状态机，正在创建...");
+                
+               
+                // 检查是否有ExtendedEnemyAI组件配置
+                if (enemy.TryGetComponent<ExtendedEnemyAI>(out var extendedAI))
                 {
-                    // 根据敌人类型添加不同的AI
-                    if (enemy.CompareTag("Boss"))
+                    stateMachine = extendedAI;
+                    Debug.Log($"使用现有ExtendedEnemyAI: {enemy.name}");
+                }
+                else
+                {
+                    // 检查是否有其他AI组件
+                    var basicAI = enemy.GetComponent<BasicEnemyAI>();
+                    if (basicAI != null)
                     {
-                        stateMachine = enemy.gameObject.AddComponent<BossEnemyAI>();
+                        stateMachine = basicAI;
                     }
                     else
                     {
-                        stateMachine = enemy.gameObject.AddComponent<BasicEnemyAI>();
+                        // 默认使用ExtendedEnemyAI
+                        stateMachine = enemy.gameObject.AddComponent<ExtendedEnemyAI>();
+                        Debug.Log($"为 {enemy.name} 添加了默认的ExtendedEnemyAI");
                     }
                 }
-
+            }
+            
+            // 3. 确保组件被启用
+            if (stateMachine != null)
+            {
+                stateMachine.enabled = true;
+                
+                // 4. 初始化状态机
                 stateMachine.Initialize(enemy, this);
+                
+                // 5. 添加到字典
                 enemyStateMachines[enemy] = stateMachine;
-
-                Debug.Log($"初始化敌人状态机: {enemy.name} - {stateMachine.GetType().Name}");
+                
+                initializedCount++;
+                Debug.Log($"✅ 成功初始化 {enemy.name} 的状态机: {stateMachine.GetType().Name}");
+            }
+            else
+            {
+                Debug.LogError($"❌ 无法为 {enemy.name} 创建状态机");
             }
         }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"❌ 初始化敌人 {enemy.name} 状态机失败: {e.Message}");
+            Debug.LogError(e.StackTrace);
+        }
     }
+    
+    Debug.Log($"敌人状态机初始化完成: {initializedCount}/{enemyParty.Count} 成功");
+    
+    // 验证所有敌人都已初始化
+    ValidateEnemyStateMachines();
+}
+
+/*=====  验证所有敌人状态机 =====*/
+private void ValidateEnemyStateMachines()
+{
+    int missingCount = 0;
+    
+    foreach (var enemy in enemyParty)
+    {
+        if (enemy == null) continue;
+        
+        if (!enemyStateMachines.ContainsKey(enemy))
+        {
+            missingCount++;
+            Debug.LogError($"❌ 敌人 {enemy.name} 没有状态机!");
+            
+            // 尝试紧急修复
+            TryFixMissingStateMachine(enemy);
+        }
+    }
+    
+    if (missingCount > 0)
+    {
+        Debug.LogError($"发现 {missingCount} 个敌人没有状态机!");
+    }
+    else
+    {
+        Debug.Log("✅ 所有敌人状态机验证通过");
+    }
+}
+
+/*=====  尝试修复缺失的状态机 =====*/
+private void TryFixMissingStateMachine(Character enemy)
+{
+    try
+    {
+        Debug.Log($"尝试为 {enemy.name} 创建紧急状态机...");
+        
+        EnemyStateMachine stateMachine;
+        
+        // 优先使用ExtendedEnemyAI
+        stateMachine = enemy.gameObject.AddComponent<ExtendedEnemyAI>();
+        stateMachine.Initialize(enemy, this);
+        enemyStateMachines[enemy] = stateMachine;
+        
+        Debug.Log($"✅ 已为 {enemy.name} 创建紧急状态机: {stateMachine.GetType().Name}");
+    }
+    catch (System.Exception e)
+    {
+        Debug.LogError($"紧急创建状态机失败: {e.Message}");
+    }
+}
 
     /*=====  清理之前的战斗状态 =====*/
     private void CleanupPreviousBattle()
@@ -712,45 +849,105 @@ public class BattleManager : MonoBehaviour
         EndTurn();
     }
 
-    /*=====  执行敌人行动 =====*/
     private void ExecuteEnemyAction(Character attacker, Character defender)
+{
+    if (!enemyStateMachines.ContainsKey(attacker))
     {
-        if (!enemyStateMachines.ContainsKey(attacker))
-        {
-            // 如果没有状态机，使用默认攻击
-            ExecuteAttack(attacker, defender);
-            return;
-        }
-
-        EnemyStateMachine stateMachine = enemyStateMachines[attacker];
-        ActionType action = stateMachine.GetAction();
-
-        switch (action)
-        {
-            case ActionType.Attack:
-                // 根据状态机选择技能
-                SkillType skill = stateMachine.GetSkill();
-                ExecuteEnemyAttack(attacker, defender, skill);
-                stateMachine.RecordSkillUse(skill);
-                break;
-
-            case ActionType.Defend:
-                UIManager.Instance.Log($"{attacker.name} 选择了防御，下一回合伤害减半。");
-                // 设置防御状态
-                attacker.SetDefending(true);
-                break;
-
-            case ActionType.Skill:
-                SkillType chosenSkill = stateMachine.GetSkill();
-                ExecuteEnemySkill(attacker, defender, chosenSkill);
-                stateMachine.RecordSkillUse(chosenSkill);
-                break;
-        }
-
-        // 显示敌人状态信息
-        DisplayEnemyStateInfo(attacker, stateMachine);
+        Debug.LogWarning($"敌人 {attacker.name} 没有状态机，使用默认攻击");
+        ExecuteAttack(attacker, defender);
+        return;
     }
 
+    EnemyStateMachine stateMachine = enemyStateMachines[attacker];
+    ActionType action = stateMachine.GetAction();
+    SkillType skill = stateMachine.GetSkill(); // 先获取技能类型
+
+    Debug.Log($"{attacker.name} 状态机决策: 状态={stateMachine.GetCurrentState()}, 行动={action}, 技能={skill}");
+
+    switch (action)
+    {
+        case ActionType.Attack:
+        case ActionType.Skill:
+            // 根据技能类型选择正确的目标
+            Character skillTarget = GetTargetForEnemySkill(attacker, defender, skill, stateMachine);
+            
+            if (skillTarget == null)
+            {
+                Debug.LogWarning($"无法为技能 {skill} 找到目标，使用默认目标");
+                skillTarget = defender;
+            }
+            
+            StartCoroutine(ExecuteEnemySkillCoroutine(attacker, skillTarget, skill, stateMachine));
+            break;
+
+        case ActionType.Defend:
+            UIManager.Instance.Log($"{attacker.name} 选择了防御，下一回合伤害减半。");
+            attacker.SetDefending(true);
+            break;
+    }
+
+    // 显示敌人状态信息
+    DisplayEnemyStateInfo(attacker, stateMachine);
+}
+
+/// <summary>
+/// 为敌人技能选择目标
+/// </summary>
+private Character GetTargetForEnemySkill(Character attacker, Character defaultTarget, SkillType skill, EnemyStateMachine stateMachine)
+{
+    // 如果是ExtendedEnemyAI，使用其目标选择逻辑
+    if (stateMachine is ExtendedEnemyAI extendedAI)
+    {
+        return extendedAI.GetTargetForSkill(skill, this);
+    }
+    
+    // 默认逻辑
+    switch (skill)
+    {
+        case SkillType.Heal:
+        case SkillType.Buff:
+            // 治疗和增益技能对自己使用
+            Debug.Log($"{attacker.name} 使用{skill}技能，目标改为自己");
+            return attacker;
+            
+        case SkillType.Debuff:
+        case SkillType.AOE:
+        case SkillType.Ultimate:
+        case SkillType.NormalAttack:
+        case SkillType.HeavyAttack:
+        default:
+            // 其他技能使用默认目标（玩家）
+            return defaultTarget;
+    }
+}
+
+private IEnumerator ExecuteEnemySkillCoroutine(Character attacker, Character defender, SkillType skill, EnemyStateMachine stateMachine)
+{
+    Debug.Log($"{attacker.name} 使用技能: {skill}，目标: {defender?.name ?? "null"}");
+    
+    // 验证技能目标是否合理
+    if (skill == SkillType.Heal || skill == SkillType.Buff)
+    {
+        if (playerParty.Contains(defender))
+        {
+            Debug.LogError($"❌ 错误：敌人 {attacker.name} 的治疗/增益技能错误地以玩家 {defender.name} 为目标！");
+            // 修正目标为自己
+            defender = attacker;
+        }
+    }
+    
+    // 使用SkillSystem执行技能
+    yield return StartCoroutine(SkillSystem.ExecuteSkill(
+        attacker, 
+        defender, 
+        skill, 
+        this,
+        false // 不是玩家行动
+    ));
+    
+    // 记录技能使用
+    stateMachine.RecordSkillUse(skill);
+}
     /*=====  执行敌人攻击 =====*/
     private void ExecuteEnemyAttack(Character attacker, Character defender, SkillType skill)
     {
@@ -1030,67 +1227,78 @@ public class BattleManager : MonoBehaviour
             Debug.LogWarning($"无法确定攻击者{attacker?.name}和防御者{defender?.name}的队伍归属");
         }
     }
-
+    
     /*=====  检查战斗是否结束 =====*/
-   private void CheckBattleEnd()
-{
-    if (!battleActive || battleEnded) return;
-
-    // 检查队伍是否存在
-    if (playerParty == null || enemyParty == null)
+    private void CheckBattleEnd()
     {
-        Debug.LogError("队伍为空，无法检查战斗结束");
-        EndBattle(false);
-        return;
-    }
+        if (!battleActive || battleEnded) return;
 
-    bool playersAlive = playerParty.Exists(c => c != null && c.IsAlive);
-    bool enemiesAlive = enemyParty.Exists(c => c != null && c.IsAlive);
+        // 检查队伍是否存在
+        if (playerParty == null || enemyParty == null)
+        {
+            Debug.LogError("队伍为空，无法检查战斗结束");
+            EndBattle(false);
+            return;
+        }
 
-    Debug.Log($"检查战斗结束: 玩家存活={playersAlive}, 敌人存活={enemiesAlive}");
+        bool playersAlive = playerParty.Exists(c => c != null && c.IsAlive);
+        bool enemiesAlive = enemyParty.Exists(c => c != null && c.IsAlive);
 
-    if (!enemiesAlive)
-    {
-        playerWin = true;
-        UIManager.Instance.Log("=== 战斗胜利！ ===");
+        Debug.Log($"检查战斗结束: 玩家存活={playersAlive}, 敌人存活={enemiesAlive}");
 
-        // 检查是否是Boss战斗
-        bool isBossBattle = IsBossBattle();
+        if (!enemiesAlive)
+        {
+            playerWin = true;
         
-        if (isBossBattle)
-        {
-            // 是Boss战斗，获取Boss名字并显示结束菜单
-            string bossName = GetBossName();
-            UIManager.Instance.ShowBattleResult(true, () => { ShowGameEndMenu(true, bossName); });
+            // 检查是否是Boss战斗
+            if (IsBossBattle())
+            {
+                string bossName = GetBossName();
+                Debug.Log($"Boss战斗胜利，显示GameEndMenu，Boss: {bossName}");
+            
+                // 直接显示GameEndMenu
+                ShowGameEndMenuForBoss(true, bossName);
+            }
+            else
+            {
+                // 普通战斗胜利，走原来的流程
+                UIManager.Instance.Log("=== 战斗胜利！ ===");
+                UIManager.Instance.Log("正在计算战斗奖励...");
+            
+                // 延迟一小段时间，让玩家看到胜利消息
+                StartCoroutine(DelayedEndBattle(true, 1.0f));
+            }
         }
-        else
+        else if (!playersAlive)
         {
-            // 普通战斗胜利，不显示结束菜单，直接结束战斗
-            UIManager.Instance.Log("击败了所有敌人，返回世界地图...");
-            UIManager.Instance.ShowBattleResult(true, () => { ProcessRegularBattleVictory(); });
-        }
-    }
-    else if (!playersAlive)
-    {
-        playerWin = false;
-        UIManager.Instance.Log("=== 玩家失败... ===");
-
-        // 检查是否是Boss战斗
-        bool isBossBattle = IsBossBattle();
+            playerWin = false;
         
-        if (isBossBattle)
-        {
-            // 是Boss战斗失败，显示结束菜单
-            string bossName = GetBossName();
-            UIManager.Instance.ShowBattleResult(false, () => { ShowGameEndMenu(false, bossName); });
-        }
-        else
-        {
-            // 普通战斗失败，直接重新开始战斗或显示失败菜单
-            UIManager.Instance.ShowBattleResult(false, ProcessRegularBattleDefeat);
+            // 检查是否是Boss战斗
+            if (IsBossBattle())
+            {
+                string bossName = GetBossName();
+                Debug.Log($"Boss战斗失败，显示GameEndMenu，Boss: {bossName}");
+            
+                // 直接显示GameEndMenu
+                ShowGameEndMenuForBoss(false, bossName);
+            }
+            else
+            {
+                // 普通战斗失败
+                UIManager.Instance.Log("=== 玩家失败... ===");
+            
+                // 立即结束战斗（失败没有奖励）
+                StartCoroutine(DelayedEndBattle(false, 1.0f));
+            }
         }
     }
-}
+
+/*=====  延迟结束战斗 =====*/
+    private IEnumerator DelayedEndBattle(bool isPlayerWin, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        EndBattle(isPlayerWin);
+    }
 
 /*=====  检查是否是Boss战斗 =====*/
 private bool IsBossBattle()
@@ -1111,53 +1319,7 @@ private bool IsBossBattle()
 
     return false;
 }
-private void ProcessRegularBattleVictory()
-{
-    Debug.Log("普通战斗胜利，不显示游戏结束菜单");
-    
-    // 隐藏战斗UI
-    HideBattleUI();
-    
-    // 处理战斗胜利后的逻辑（如奖励、经验等）
-    ProcessAfterBattle(true);
-    
-    // 通知游戏控制器战斗结束
-    if (GameController.Instance != null)
-    {
-        GameController.Instance.EndBattle();
-    }
-    
-    // 清理战斗状态
-    CleanupBattleState();
-}
-
-/*=====  处理普通战斗失败 =====*/
-private void ProcessRegularBattleDefeat()
-{
-    Debug.Log("普通战斗失败");
-    
-    // 可以选择：
-    // 1. 直接重新开始战斗（当前关卡）
-    // 2. 返回检查点
-    // 3. 显示简单的失败提示，不返回主菜单
-    
-    // 这里选择直接重新开始战斗
-    UIManager.Instance.Log("战斗失败，重新挑战...");
-    
-    // 延迟后重新开始
-    StartCoroutine(DelayedRestart());
-}
-
-/*=====  延迟重新开始 =====*/
-private IEnumerator DelayedRestart()
-{
-    yield return new WaitForSeconds(1.5f);
-    
-    // 重新开始当前战斗
-    SimpleRestart();
-}
-
-    /*=====  获取Boss名字 =====*/
+/*=====  获取Boss名字 =====*/
     private string GetBossName()
     {
         if (enemyParty == null) return "";
@@ -1175,20 +1337,6 @@ private IEnumerator DelayedRestart()
         }
 
         return "";
-    }
-
-    /*=====  显示游戏结束菜单 =====*/
-    private void ShowGameEndMenu(bool isVictory, string bossName)
-    {
-        if (GameEndMenu.Instance != null)
-        {
-            GameEndMenu.Instance.ShowGameEndMenu(isVictory, bossName);
-        }
-        else
-        {
-            Debug.LogWarning("GameEndMenu未找到，直接结束战斗");
-            EndBattle(isVictory);
-        }
     }
 
     /*=====  辅助函数 =====*/
@@ -1261,6 +1409,12 @@ private IEnumerator DelayedRestart()
     /*=====  结束战斗 =====*/
     public void EndBattle(bool isPlayerWin)
     {
+        if (IsBossBattle())
+        {
+            Debug.Log("Boss战斗已由GameEndMenu处理，跳过EndBattle");
+            return;
+        }
+
         if (battleEnded) return;
 
         battleEnded = true;
@@ -1271,47 +1425,100 @@ private IEnumerator DelayedRestart()
 
         // 停止所有协程
         StopAllCoroutines();
+        
+        ClearAllCharacterBuffs();
 
-        // 禁用战斗按钮
+        // 注意：不再禁用战斗按钮的交互性，只是隐藏UI
+        // 这样不会影响按钮的交互状态
         if (UIManager.Instance != null)
         {
-            // 禁用战斗按钮，防止玩家在战斗结束消息播放时操作
-            if (UIManager.Instance.AttackButton != null)
-                UIManager.Instance.AttackButton.interactable = false;
-            if (UIManager.Instance.DefendButton != null)
-                UIManager.Instance.DefendButton.interactable = false;
-            if (UIManager.Instance.SkillButton != null)
-                UIManager.Instance.SkillButton.interactable = false;
+            // 隐藏战斗UI，但不要禁用按钮交互性
+            UIManager.Instance.EnableBattlePanel(false);
         }
 
-        // 显示战斗结果，并等待点击后继续
-        if (UIManager.Instance != null)
+        // 如果是胜利，先处理奖励，再显示结果
+        if (isPlayerWin)
         {
-            UIManager.Instance.ShowBattleResult(isPlayerWin, () =>
-            {
-                // 所有战斗结束消息播放完毕，执行战斗结束逻辑
-                ProcessBattleEndFinal(isPlayerWin);
-            });
+            // 先处理奖励（此时战斗面板还在）
+            ProcessAfterBattle(true);
+        
+            // 延迟一小段时间，让玩家看到奖励信息
+            StartCoroutine(ShowBattleResultWithDelay(true, 1.5f));
         }
         else
         {
-            // 如果没有UIManager，直接结束
-            ProcessBattleEndFinal(isPlayerWin);
+            // 失败直接显示结果
+            UIManager.Instance.ShowBattleResult(false, () =>
+            {
+                ProcessBattleEndFinal();
+            });
         }
+    }
+    /// <summary>
+    /// 清除所有角色的Buff/Debuff效果
+    /// </summary>
+    private void ClearAllCharacterBuffs()
+    {
+        Debug.Log("清除所有角色的Buff/Debuff效果");
+    
+        // 清除玩家Buff
+        if (playerParty != null)
+        {
+            foreach (var player in playerParty)
+            {
+                if (player != null)
+                {
+                    player.ClearAllBuffs();
+                }
+            }
+        }
+    
+        // 清除敌人Buff
+        if (enemyParty != null)
+        {
+            foreach (var enemy in enemyParty)
+            {
+                if (enemy != null)
+                {
+                    enemy.ClearAllBuffs();
+                }
+            }
+        }
+    }
+
+
+
+/*=====  延迟显示战斗结果（让玩家先看到奖励） =====*/
+    private IEnumerator ShowBattleResultWithDelay(bool isPlayerWin, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+    
+        UIManager.Instance.ShowBattleResult(isPlayerWin, () =>
+        {
+            ProcessBattleEndFinal();
+        });
     }
 
     /// <summary>
     /// 最终处理战斗结束
     /// </summary>
-    private void ProcessBattleEndFinal(bool isPlayerWin)
+    private void ProcessBattleEndFinal()
     {
         Debug.Log("所有战斗结束消息播放完毕，执行最终结束逻辑");
 
-        // 隐藏战斗UI
-        HideBattleUI();
-
-        // 处理战斗结束后的逻辑
-        ProcessAfterBattle(isPlayerWin);
+        // 确保战斗UI完全关闭
+        if (UIManager.Instance != null)
+        {
+            // 清空对话框
+            UIManager.Instance.ClearDialog();
+        
+            // 强制关闭技能面板
+            UIManager.Instance.ForceCloseSkillPanel();
+        
+            // 确保战斗UI已隐藏
+            UIManager.Instance.EnableBattlePanel(false);
+        }
+        
 
         // 通知主控制器
         if (GameController.Instance != null)
@@ -1328,63 +1535,68 @@ private IEnumerator DelayedRestart()
 
         Debug.Log("=== 战斗结束完成 ===");
     }
-
     /*=====  处理战斗结束后的逻辑 =====*/
     private void ProcessAfterBattle(bool isPlayerWin)
     {
         if (isPlayerWin)
         {
             Debug.Log("玩家胜利，处理胜利后逻辑");
-
-            // 玩家胜利时，可以销毁敌人或将其设置为非激活
-            if (enemyParty != null)
-            {
-                // 处理奖励
-                if (RewardSystem.Instance != null)
-                {
-                    RewardSystem.Instance.ProcessBattleRewards(playerParty, enemyParty);
-                }
-
-                foreach (var enemy in enemyParty)
-                {
-                    if (enemy != null)
-                    {
-                        // 方法1：销毁敌人
-                        // Destroy(enemy.gameObject);
-
-                        // 方法2：将敌人设置为非激活
-                        enemy.gameObject.SetActive(false);
-
-                        // 方法3：重置敌人状态（推荐）
-                        // enemy.Initialize(); // 重置血量等
-                        // enemy.transform.position = new Vector3(0, -10, 0); // 移动到屏幕外
-
-                        Debug.Log($"处理敌人: {enemy.name}");
-                    }
-                }
-            }
+        
+            // 先显示奖励（战斗面板还在）
+            ShowBattleRewards();
+            // 延迟一点时间，让玩家看到奖励
+            StartCoroutine(DelayedEnemyCleanup(1.5f));
         }
         else
         {
             Debug.Log("玩家失败，处理失败后逻辑");
+            // ... 失败逻辑保持不变
+        }
+    }
 
-            // 玩家失败时，可以重置玩家位置或显示失败UI
-            if (playerParty != null)
+/*=====  显示战斗奖励 =====*/
+    private void ShowBattleRewards()
+    {
+        if (UIManager.Instance != null)
+        {
+            // 清空之前的日志，让奖励信息更清晰
+            UIManager.Instance.ClearDialog();
+        }
+    
+        // 处理奖励
+        if (RewardSystem.Instance != null)
+        {
+            RewardSystem.Instance.ProcessBattleRewards(playerParty, enemyParty);
+        }
+        else
+        {
+            UIManager.Instance.Log("未找到奖励系统");
+        }
+    
+        // 显示技能解锁信息（如果有）
+       
+    }
+
+/*=====  延迟清理敌人 =====*/
+    private IEnumerator DelayedEnemyCleanup(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+    
+        // 处理敌人
+        if (enemyParty != null)
+        {
+            foreach (var enemy in enemyParty)
             {
-                foreach (var player in playerParty)
+                if (enemy != null)
                 {
-                    if (player != null)
-                    {
-                        // 重置玩家血量
-                        player.Initialize();
-                        Debug.Log($"重置玩家: {player.name}");
-                    }
+                    enemy.gameObject.SetActive(false);
+                    Debug.Log($"处理敌人: {enemy.name}");
                 }
             }
         }
     }
 
-    /*=====  清理战斗状态 =====*/
+/*=====  清理战斗状态 =====*/
     public void CleanupBattleState()
     {
         // 重要：不要清空队伍引用，只清空内容
@@ -1409,25 +1621,11 @@ private IEnumerator DelayedRestart()
         currentPlayerIndex = 0;
         currentEnemyIndex = 0;
         battleState = BattleState.PlayerTurn;
+        
+        ClearAllCharacterBuffs();
     }
 
     // ===== 公共方法 =====
-
-    /// <summary>
-    /// 获取当前显示的玩家角色
-    /// </summary>
-    public Character GetDisplayedPlayer()
-    {
-        return displayedPlayer;
-    }
-
-    /// <summary>
-    /// 获取当前显示的敌人角色
-    /// </summary>
-    public Character GetDisplayedEnemy()
-    {
-        return displayedEnemy;
-    }
 
     /// <summary>
     /// 获取玩家队伍
@@ -1452,14 +1650,7 @@ private IEnumerator DelayedRestart()
     {
         return battleActive;
     }
-
-    /// <summary>
-    /// 检查战斗是否已结束
-    /// </summary>
-    public bool IsBattleEnded()
-    {
-        return battleEnded;
-    }
+    
 
     /// <summary>
     /// 玩家是否胜利
@@ -2046,23 +2237,6 @@ private IEnumerator DelayedRestart()
         {
             playerAvailableSkills.Add(SkillType.NormalAttack);
         }
-        
-        // 根据玩家智力推荐技能
-        Character player = GetCurrentPlayer();
-        if (player != null && player.Intelligence > 10)
-        {
-            // 智能推荐技能
-            List<SkillType> recommendedSkills = SkillSystem.GetRecommendedSkillsForCharacter(player);
-            foreach (var skill in recommendedSkills)
-            {
-                if (!playerAvailableSkills.Contains(skill))
-                {
-                    playerAvailableSkills.Add(skill);
-                }
-            }
-        }
-        
-        Debug.Log($"玩家技能初始化完成，可用技能: {playerAvailableSkills.Count}个");
     }
 
     /// <summary>
@@ -2073,11 +2247,17 @@ private IEnumerator DelayedRestart()
         if (!playerAvailableSkills.Contains(skill))
         {
             playerAvailableSkills.Add(skill);
-            UIManager.Instance.Log($"🎉 学会了新技能: {SkillSystem.GetSkillName(skill)}！");
-            
-            Debug.Log($"玩家解锁了新技能: {skill}");
+        
+            string skillName = SkillSystem.GetSkillName(skill);
+            Debug.Log($"玩家解锁了新技能: {skill} ({skillName})");
+            Debug.Log($"当前可用技能数: {playerAvailableSkills.Count}");
+        }
+        else
+        {
+            Debug.Log($"玩家已经拥有技能: {skill} ({SkillSystem.GetSkillName(skill)})");
         }
     }
+     
 
     /// <summary>
     /// 获取当前玩家角色
@@ -2134,36 +2314,74 @@ private IEnumerator DelayedRestart()
                 break;
         }
     }
-
-    /// <summary>
-    /// 获取技能信息
-    /// </summary>
-    public string GetSkillInfo(SkillType skill, Character user = null)
+    
+    private void ResetBattleButtons()
     {
-        string info = $"【{SkillSystem.GetSkillName(skill)}】\n";
-        
-        if (user != null)
+        Debug.Log("重置所有战斗按钮状态");
+    
+        if (attackButton != null)
         {
-            info += SkillSystem.GetSkillDescription(skill, user) + "\n";
-            info += $"主要属性: {SkillSystem.GetSkillPrimaryAttribute(skill)}\n";
-            
-            if (AttributeCheck.HasEnoughMana(user, skill))
-            {
-                info += "状态: 可用 ✓";
-            }
-            else
-            {
-                info += $"状态: 魔力不足 ✗ (需要{AttributeCheck.CalculateManaCost(user, skill)}点)";
-            }
+            attackButton.interactable = true;
+            Debug.Log("攻击按钮重置为可交互");
+        }
+    
+        if (defendButton != null)
+        {
+            defendButton.interactable = true;
+            Debug.Log("防御按钮重置为可交互");
+        }
+    
+        if (UIManager.Instance != null && UIManager.Instance.SkillButton != null)
+        {
+            UIManager.Instance.SkillButton.interactable = true;
+            Debug.Log("技能按钮重置为可交互");
+        }
+    }
+    /*=====  显示Boss战斗的GameEndMenu =====*/
+    private void ShowGameEndMenuForBoss(bool isVictory, string bossName)
+    {
+        Debug.Log($"显示Boss战斗结束菜单: 胜利={isVictory}, Boss={bossName}");
+    
+        // 先清空战斗状态
+        battleActive = false;
+        battleEnded = true;
+        playerWin = isVictory;
+    
+        // 停止所有协程
+        StopAllCoroutines();
+    
+        // 清空UI日志
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.ClearDialog();
+            UIManager.Instance.ForceCloseSkillPanel();
+        }
+    
+        // 延迟显示GameEndMenu，让战斗动画完成
+        StartCoroutine(DelayedShowGameEndMenu(isVictory, bossName, 0.5f));
+    }
+
+/*=====  延迟显示GameEndMenu =====*/
+    private IEnumerator DelayedShowGameEndMenu(bool isVictory, string bossName, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+    
+        // 隐藏战斗UI
+        HideBattleUI();
+    
+        // 显示GameEndMenu
+        if (GameEndMenu.Instance != null)
+        {
+            GameEndMenu.Instance.ShowGameEndMenu(isVictory, bossName);
+            Debug.Log($"GameEndMenu已显示: 胜利={isVictory}, Boss={bossName}");
         }
         else
         {
-            info += SkillSystem.GetSkillDescription(skill) + "\n";
-            info += $"主要属性: {SkillSystem.GetSkillPrimaryAttribute(skill)}\n";
-            info += $"基础魔力消耗: {SkillSystem.GetBaseManaCost(skill)}点";
-        }
+            Debug.LogError("GameEndMenu.Instance为空");
         
-        return info;
+            // 如果没有GameEndMenu，走普通结束流程
+            EndBattle(isVictory);
+        }
     }
 }
 

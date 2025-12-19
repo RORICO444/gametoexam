@@ -1309,6 +1309,7 @@ GameObject:
   - component: {fileID: 282954261}
   - component: {fileID: 282954260}
   - component: {fileID: 282954259}
+  - component: {fileID: 282954267}
   m_Layer: 7
   m_Name: Doctor
   m_TagString: Interractable
@@ -1336,8 +1337,8 @@ MonoBehaviour:
     healthBonus: 0
     critChanceBonus: 0
     experienceBonus: 100
-    skillUnlocks: 
-    grantsLevelUp: 0
+    skillUnlocks: 01000000020000000300000006000000
+    grantsLevelUp: 1
   useRandomRewards: 0
   minStrengthBonus: 0
   maxStrengthBonus: 2
@@ -1554,6 +1555,31 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &282954267
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 282954258}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fad789490d8a8cd438c8835295fc53fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  currentState: 1
+  stateSequence: 
+  currentPhase: 1
+  maxPhases: 3
+  healthPercentageForNextPhase: 0.5
+  turnsInCurrentState: 0
+  availableSkills: 000000000100000002000000
+  skillCooldown: 0
+  aggressiveThreshold: 0.7
+  defensiveThreshold: 0.3
+  normalAttackChance: 0.6
+  heavyAttackChance: 0.3
+  skillChance: 0.1
 --- !u!1 &286178631
 GameObject:
   m_ObjectHideFlags: 0
@@ -2243,6 +2269,7 @@ MonoBehaviour:
   triggerBattleAfterDialog: 1
   enemyParty:
   - {fileID: 1303430918}
+  - {fileID: 1947079571}
   battleStartDelay: 0.5
   deactivateAfterBattle: 1
   destroyEnemiesAfterBattle: 1
@@ -2600,6 +2627,112 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1947079570
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1947079573}
+  - component: {fileID: 1947079572}
+  - component: {fileID: 1947079571}
+  - component: {fileID: 1947079574}
+  m_Layer: 0
+  m_Name: boss
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1947079571
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1947079570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c3f83ad873a5144399c0fd157fefd30, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  stats: {fileID: 11400000, guid: bd56395e94d63024594dca7b04aa86b8, type: 2}
+  isDefeated: 0
+  maxMana: 0
+  currentMana: 0
+  bonusStrength: 0
+  bonusAgility: 0
+  bonusIntelligence: 0
+  bonusMaxHealth: 0
+  bonusMaxMana: 0
+  bonusCritChance: 0
+  experience: 0
+  level: 1
+  PortraitImage: {fileID: 0}
+  HealthBar: {fileID: 0}
+  ManaBar: {fileID: 0}
+  NameText: {fileID: 0}
+  HpText: {fileID: 0}
+  ManaText: {fileID: 0}
+  StrengthText: {fileID: 0}
+  AgilityText: {fileID: 0}
+  IntelligenceText: {fileID: 0}
+  LevelText: {fileID: 0}
+--- !u!225 &1947079572
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1947079570}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!4 &1947079573
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1947079570}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1947079574
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1947079570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9cdaf36a98873714ea23a1f61abfd4f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  currentState: 5
+  stateSequence: 010000000300000005000000
+  currentPhase: 1
+  maxPhases: 3
+  healthPercentageForNextPhase: 0.5
+  turnsInCurrentState: 0
+  availableSkills: 00000000010000000400000006000000
+  skillCooldown: 0
+  enemySkills: 06000000020000000300000001000000
+  healThreshold: 0.3
+  skillUsageChance: 0.4
+  defensiveSkillChance: 0.3
+  adjustByIntelligence: 0
+  intelligenceSkillBonus: 0.02
 --- !u!1 &2087454627
 GameObject:
   m_ObjectHideFlags: 0
@@ -2702,3 +2835,4 @@ SceneRoots:
   - {fileID: 76904410}
   - {fileID: 1303430917}
   - {fileID: 2087454629}
+  - {fileID: 1947079573}

@@ -12,5 +12,13 @@ public class TeleportPoint : MonoBehaviour, Interactable
         Debug.Log("Teleport");
         
         loadEventSO.RaiseLoadRequest(sceneToGo, positionToGo, true);
+        StartCoroutine(Start());
+        SaveManager.Instance.SaveGame();
+
+    }
+
+    private IEnumerator Start()
+    {
+        yield return new WaitForSeconds(1.5f);
     }
 }

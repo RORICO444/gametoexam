@@ -25,14 +25,32 @@ public class ExtendedEnemyAI : EnemyStateMachine
     public override void Initialize(Character character, BattleManager manager)
     {
         base.Initialize(character, manager);
-        
+    
         InitializeSkillCooldowns();
         AdjustAIBehaviorByIntelligence();
-        
+    
+        // 确保技能组包含正确的技能
+        EnsureSkillTargetingLogic();
+    
         Debug.Log($"[AI初始化] {enemyCharacter.name}\n" +
-                 $"智力: {enemyCharacter.Intelligence}\n" +
-                 $"可用技能: {enemySkills.Count}个\n" +
-                 $"AI策略: {GetAIStrategyDescription()}");
+                  $"智力: {enemyCharacter.Intelligence}\n" +
+                  $"可用技能: {enemySkills.Count}个\n" +
+                  $"AI策略: {GetAIStrategyDescription()}");
+    }
+    private void EnsureSkillTargetingLogic()
+    {
+        // 移除不合适的技能（如果智力太低）
+        if (enemyCharacter.Intelligence < 10 && enemySkills.Contains(SkillType.Heal))
+        {
+            enemySkills.Remove(SkillType.Heal);
+            Debug.Log($"[AI调整] {enemyCharacter.name} 智力({enemyCharacter.Intelligence})过低，移除治疗技能");
+        }
+    
+        // 确保至少有一个攻击技能
+        if (!enemySkills.Contains(SkillType.NormalAttack) && !enemySkills.Contains(SkillType.HeavyAttack))
+        {
+            enemySkills.Add(SkillType.NormalAttack);
+        }
     }
     
     private void InitializeSkillCooldowns()
@@ -381,21 +399,124 @@ public class ExtendedEnemyAI : EnemyStateMachine
         
         return strategy;
     }
-    
+
     /// <summary>
-    /// 获取推荐技能组（根据智力）
-    /// </summary>
-    public static List<SkillType> GetRecommendedSkillsByIntelligence(int intelligence)
+/// 根据技能类型选择目标
+/// </summary>
+public Character GetTargetForSkill(SkillType skill, BattleManager battleManager)
+{
+    if (battleManager == null)
     {
-        List<SkillType> skills = new List<SkillType> { SkillType.NormalAttack };
-        
-        if (intelligence > 10) skills.Add(SkillType.Heal);
-        if (intelligence > 12) skills.Add(SkillType.Buff);
-        if (intelligence > 15) skills.Add(SkillType.AOE);
-        if (intelligence > 18) skills.Add(SkillType.Debuff);
-        if (intelligence > 20) skills.Add(SkillType.HeavyAttack);
-        if (intelligence > 25) skills.Add(SkillType.Ultimate);
-        
-        return skills;
+        Debug.LogWarning("BattleManager为空");
+        return null;
     }
+    
+    var playerParty = battleManager.GetPlayerParty();
+    var enemyParty = battleManager.GetEnemyParty();
+    
+    if (enemyParty == null || playerParty == null)
+    {
+        Debug.LogWarning("队伍为空");
+        return null;
+    }
+    
+    switch (skill)
+    {
+        case SkillType.Heal:
+            // 治疗技能：选择血量最低的敌人（包括自己）
+            return GetLowestHealthAlly(enemyParty, enemyCharacter);
+            
+        case SkillType.Buff:
+            // 增益技能：选择自己
+            return enemyCharacter;
+            
+        case SkillType.Debuff:
+            // 减益技能：选择随机存活的玩家
+            return GetRandomAlivePlayer(playerParty);
+            
+        case SkillType.AOE:
+            // AOE技能：不需要单个目标，返回任意目标
+            return GetRandomAlivePlayer(playerParty);
+            
+        case SkillType.Ultimate:
+            // 终极技能：选择血量最高的玩家
+            return GetHighestHealthPlayer(playerParty);
+            
+        case SkillType.NormalAttack:
+        case SkillType.HeavyAttack:
+        default:
+            // 攻击技能：选择随机存活的玩家
+            return GetRandomAlivePlayer(playerParty);
+    }
+}
+
+/// <summary>
+/// 获取血量最低的友方（包括自己）
+/// </summary>
+private Character GetLowestHealthAlly(List<Character> enemyParty, Character self)
+{
+    Character lowestHealthAlly = self;
+    float lowestHealthPercent = (float)self.CurrentHealth / self.MaxHealth;
+    
+    foreach (var ally in enemyParty)
+    {
+        if (ally != null && ally.IsAlive && ally != self)
+        {
+            float healthPercent = (float)ally.CurrentHealth / ally.MaxHealth;
+            if (healthPercent < lowestHealthPercent)
+            {
+                lowestHealthPercent = healthPercent;
+                lowestHealthAlly = ally;
+            }
+        }
+    }
+    
+    return lowestHealthAlly;
+}
+
+/// <summary>
+/// 获取随机存活的玩家
+/// </summary>
+private Character GetRandomAlivePlayer(List<Character> playerParty)
+{
+    List<Character> alivePlayers = new List<Character>();
+    
+    foreach (var player in playerParty)
+    {
+        if (player != null && player.IsAlive)
+        {
+            alivePlayers.Add(player);
+        }
+    }
+    
+    if (alivePlayers.Count == 0)
+    {
+        return null;
+    }
+    
+    return alivePlayers[Random.Range(0, alivePlayers.Count)];
+}
+
+/// <summary>
+/// 获取血量最高的玩家
+/// </summary>
+private Character GetHighestHealthPlayer(List<Character> playerParty)
+{
+    Character highestHealthPlayer = null;
+    int highestHealth = 0;
+    
+    foreach (var player in playerParty)
+    {
+        if (player != null && player.IsAlive)
+        {
+            if (player.CurrentHealth > highestHealth)
+            {
+                highestHealth = player.CurrentHealth;
+                highestHealthPlayer = player;
+            }
+        }
+    }
+    
+    return highestHealthPlayer;
+}
 }

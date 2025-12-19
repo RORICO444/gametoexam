@@ -48,7 +48,7 @@ public abstract class EnemyStateMachine : MonoBehaviour
     [Header("技能配置")]
     [SerializeField] protected List<SkillType> availableSkills = new List<SkillType>();
     [SerializeField] protected float skillCooldown = 2f; // 技能冷却时间
-    [SerializeField] protected Dictionary<SkillType, float> skillLastUsedTime = new Dictionary<SkillType, float>();
+    protected Dictionary<SkillType, float> skillLastUsedTime = new Dictionary<SkillType, float>();
     
     protected Character enemyCharacter;
     protected BattleManager battleManager;

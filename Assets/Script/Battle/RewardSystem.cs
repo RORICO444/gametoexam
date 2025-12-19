@@ -56,26 +56,29 @@ public class RewardSystem : MonoBehaviour
     public void ProcessBattleRewards(List<Character> playerParty, List<Character> enemyParty)
     {
         if (!enableRewards || enemyParty == null) return;
-        
+    
         RewardAttributes totalRewards = CollectEnemyRewards(enemyParty);
-        
+    
         if (totalRewards.IsEmpty)
         {
             if (logRewards) Debug.Log("[奖励系统] 战斗没有提供任何奖励");
             return;
         }
-        
+    
         // 显示总奖励信息
         if (logRewards)
         {
             Debug.Log($"[奖励系统] 总奖励: {totalRewards.GetDescription()}");
             Debug.Log($"[奖励系统] 分配模式: {distributionMode}");
         }
-        
-        // 应用奖励
+    
+        // 步骤1：应用属性奖励
         DistributeRewards(playerParty, totalRewards);
-        
-        // 显示通知
+    
+        // 步骤2：单独处理技能解锁
+        ProcessSkillUnlocksSeparately(GetAliveCharacters(playerParty), totalRewards.skillUnlocks);
+    
+        // 步骤3：显示通知（不包含技能解锁）
         ShowRewardNotification(totalRewards);
     }
     
@@ -189,65 +192,93 @@ public class RewardSystem : MonoBehaviour
     /// 智能分配（基于智力比例）
     /// </summary>
     private void DistributeSmartly(List<Character> party, RewardAttributes totalRewards)
+{
+    List<Character> aliveCharacters = GetAliveCharacters(party);
+    
+    if (aliveCharacters.Count == 0)
     {
-        List<Character> aliveCharacters = GetAliveCharacters(party);
+        Debug.LogWarning("[奖励分配] 没有存活的角色可以分配奖励");
+        return;
+    }
+    
+    // 计算总智力
+    int totalIntelligence = aliveCharacters.Sum(c => c.Intelligence);
+    
+    if (logDistributionDetails)
+    {
+        Debug.Log($"[智能分配] 开始分配，存活角色数: {aliveCharacters.Count}");
+        Debug.Log($"[智能分配] 总智力: {totalIntelligence}");
+        Debug.Log($"[智能分配] 总奖励: {totalRewards.GetShortDescription()}");
+    }
+    
+    // 为每个角色计算个性化奖励
+    foreach (var character in aliveCharacters)
+    {
+        // 计算智力比例
+        float intelligenceRatio = totalIntelligence > 0 ? 
+            (float)character.Intelligence / totalIntelligence : 1.0f / aliveCharacters.Count;
         
-        if (aliveCharacters.Count == 0)
+        // 计算基础分配比例
+        float baseRatio = 1.0f / aliveCharacters.Count;
+        
+        // 最终分配比例
+        float finalRatio = intelligenceGetsBonus ? 
+            (baseRatio * 0.6f + intelligenceRatio * 0.4f) : baseRatio;
+        
+        // 创建个性化奖励（不包含技能解锁）
+        RewardAttributes personalReward = CreatePersonalizedReward(totalRewards, finalRatio, character, false); // 添加false参数
+        
+        // 应用奖励
+        ApplyRewardToCharacter(character, personalReward);
+    }
+    
+    // 单独处理技能解锁（避免重复）
+    ProcessSkillUnlocksSeparately(aliveCharacters, totalRewards.skillUnlocks);
+    
+    if (logRewards)
+    {
+        Debug.Log($"[智能分配完成] 基于智力比例分配奖励");
+    }
+}
+
+/// <summary>
+/// 单独处理技能解锁
+/// </summary>
+private void ProcessSkillUnlocksSeparately(List<Character> characters, List<SkillType> skillUnlocks)
+{
+    if (skillUnlocks == null || skillUnlocks.Count == 0) return;
+    
+    // 去重：移除已经拥有的技能
+    if (BattleManager.Instance != null)
+    {
+        skillUnlocks.RemoveAll(skill => BattleManager.Instance.playerAvailableSkills.Contains(skill));
+    }
+    
+    if (skillUnlocks.Count == 0) return;
+    
+    // 随机分配技能解锁
+    foreach (var skill in skillUnlocks)
+    {
+        // 随机选择一个角色
+        Character randomCharacter = characters[Random.Range(0, characters.Count)];
+        
+        // 检查是否为玩家角色，通过BattleManager解锁
+        if (BattleManager.Instance != null)
         {
-            Debug.LogWarning("[奖励分配] 没有存活的角色可以分配奖励");
-            return;
-        }
-        
-        // 计算总智力
-        int totalIntelligence = aliveCharacters.Sum(c => c.Intelligence);
-        
-        if (logDistributionDetails)
-        {
-            Debug.Log($"[智能分配] 开始分配，存活角色数: {aliveCharacters.Count}");
-            Debug.Log($"[智能分配] 总智力: {totalIntelligence}");
-            Debug.Log($"[智能分配] 总奖励: {totalRewards.GetShortDescription()}");
-            
-            foreach (var character in aliveCharacters)
-            {
-                Debug.Log($"[智能分配] {character.name}: 智力{character.Intelligence}");
-            }
-        }
-        
-        // 为每个角色计算个性化奖励
-        foreach (var character in aliveCharacters)
-        {
-            // 计算智力比例
-            float intelligenceRatio = totalIntelligence > 0 ? 
-                (float)character.Intelligence / totalIntelligence : 1.0f / aliveCharacters.Count;
-            
-            // 计算基础分配比例（确保每个角色至少获得最小奖励）
-            float baseRatio = 1.0f / aliveCharacters.Count;
-            
-            // 最终分配比例（智力高的角色获得更多）
-            float finalRatio = intelligenceGetsBonus ? 
-                (baseRatio * 0.6f + intelligenceRatio * 0.4f) : baseRatio;
-            
-            // 创建个性化奖励
-            RewardAttributes personalReward = CreatePersonalizedReward(totalRewards, finalRatio, character);
-            
-            // 应用奖励
-            ApplyRewardToCharacter(character, personalReward);
+            // 解锁玩家技能
+            BattleManager.Instance.UnlockPlayerSkill(skill);
             
             if (logDistributionDetails)
             {
-                Debug.Log($"[智能分配] {character.name} 获得比例: {finalRatio:P1}, " +
-                         $"智力奖励: {personalReward.intelligenceBonus}");
+                Debug.Log($"[技能解锁] {randomCharacter.name} 解锁了技能: {SkillSystem.GetSkillName(skill)}");
             }
         }
-        
-        // 处理技能解锁（随机分配）
-        DistributeSkillUnlocks(aliveCharacters, totalRewards.skillUnlocks);
-        
-        if (logRewards)
+        else
         {
-            Debug.Log($"[智能分配完成] 基于智力比例分配奖励");
+            Debug.LogWarning("[技能解锁] BattleManager.Instance 为空");
         }
     }
+}
     
     // ===== 专注分配 =====
     
@@ -383,7 +414,10 @@ public class RewardSystem : MonoBehaviour
     /// <summary>
     /// 创建个性化奖励
     /// </summary>
-    private RewardAttributes CreatePersonalizedReward(RewardAttributes total, float ratio, Character character)
+    /// <summary>
+    /// 创建个性化奖励
+    /// </summary>
+    private RewardAttributes CreatePersonalizedReward(RewardAttributes total, float ratio, Character character, bool includeSkillUnlocks = false)
     {
         RewardAttributes personal = new RewardAttributes
         {
@@ -394,23 +428,56 @@ public class RewardSystem : MonoBehaviour
             critChanceBonus = Mathf.Max(minimumAttribute, Mathf.RoundToInt(total.critChanceBonus * ratio)),
             experienceBonus = Mathf.Max(minimumExperience, Mathf.RoundToInt(total.experienceBonus * ratio))
         };
-        
-        // 高智力角色可能解锁技能
-        if (character.Intelligence > 15 && total.experienceBonus > 30 && Random.value < 0.3f)
+    
+        // 只在需要时添加技能解锁
+        if (includeSkillUnlocks && character.Intelligence > 15 && total.experienceBonus > 30 && Random.value < 0.3f)
         {
-            List<SkillType> possibleSkills = ExtendedEnemyAI.GetRecommendedSkillsByIntelligence(character.Intelligence);
-            if (possibleSkills.Count > 1)
+            List<SkillType> possibleSkills = GetPossibleSkillsForCharacter(character);
+            if (possibleSkills.Count > 0)
             {
-                // 避免重复添加
-                SkillType randomSkill = possibleSkills[Random.Range(1, possibleSkills.Count)];
+                SkillType randomSkill = possibleSkills[Random.Range(0, possibleSkills.Count)];
                 if (!personal.skillUnlocks.Contains(randomSkill))
                 {
                     personal.skillUnlocks.Add(randomSkill);
                 }
             }
         }
-        
+    
         return personal;
+    }
+    /// <summary>
+    /// 获取角色可能解锁的技能列表
+    /// </summary>
+    private List<SkillType> GetPossibleSkillsForCharacter(Character character)
+    {
+        List<SkillType> possibleSkills = new List<SkillType>();
+    
+        // 根据角色属性和当前已有技能推荐
+        if (character.Intelligence > 20)
+        {
+            possibleSkills.Add(SkillType.AOE);
+            possibleSkills.Add(SkillType.Ultimate);
+        }
+    
+        if (character.Intelligence > 15)
+        {
+            possibleSkills.Add(SkillType.Heal);
+            possibleSkills.Add(SkillType.Buff);
+            possibleSkills.Add(SkillType.Debuff);
+        }
+    
+        if (character.Strength > 18)
+        {
+            possibleSkills.Add(SkillType.HeavyAttack);
+        }
+    
+        // 移除已拥有的技能
+        if (BattleManager.Instance != null)
+        {
+            possibleSkills.RemoveAll(skill => BattleManager.Instance.playerAvailableSkills.Contains(skill));
+        }
+    
+        return possibleSkills;
     }
     
     /// <summary>
@@ -419,23 +486,38 @@ public class RewardSystem : MonoBehaviour
     private void DistributeSkillUnlocks(List<Character> characters, List<SkillType> skillUnlocks)
     {
         if (skillUnlocks.Count == 0 || characters.Count == 0) return;
-        
+    
         // 随机分配技能解锁
         foreach (var skill in skillUnlocks)
         {
             // 随机选择一个角色
             Character randomCharacter = characters[Random.Range(0, characters.Count)];
-            
-            // 检查是否已有这个技能
-            ExtendedEnemyAI ai = randomCharacter.GetComponent<ExtendedEnemyAI>();
-            if (ai != null && !ai.enemySkills.Contains(skill))
+        
+            // 检查是否为玩家角色，通过BattleManager解锁
+            if (BattleManager.Instance != null)
             {
-                ai.enemySkills.Add(skill);
-                
-                if (logDistributionDetails)
+                // 检查玩家是否已有该技能
+                if (!BattleManager.Instance.playerAvailableSkills.Contains(skill))
                 {
-                    Debug.Log($"[技能解锁] {randomCharacter.name} 解锁了技能: {SkillSystem.GetSkillName(skill)}");
+                    // 解锁玩家技能
+                    BattleManager.Instance.UnlockPlayerSkill(skill);
+                
+                    if (logDistributionDetails)
+                    {
+                        Debug.Log($"[技能解锁] {randomCharacter.name} 解锁了技能: {SkillSystem.GetSkillName(skill)}");
+                    }
                 }
+                else
+                {
+                    if (logDistributionDetails)
+                    {
+                        Debug.Log($"[技能解锁] {randomCharacter.name} 已经拥有技能: {SkillSystem.GetSkillName(skill)}");
+                    }
+                }
+            }
+            else
+            {
+                Debug.LogWarning("[技能解锁] BattleManager.Instance 为空");
             }
         }
     }
@@ -451,28 +533,35 @@ public class RewardSystem : MonoBehaviour
         float result = (float)value / divisor;
         return Mathf.RoundToInt(result);
     }
-    
+
     /// <summary>
     /// 应用奖励到角色
     /// </summary>
     public void ApplyRewardToCharacter(Character character, RewardAttributes reward)
     {
         if (!enableRewards || reward.IsEmpty || character == null) return;
-        
+
         // 智力加成
         if (intelligenceAffectsRewards && character.Intelligence > 10)
         {
             reward = ApplyIntelligenceBonus(character, reward);
         }
-        
+
+        // 应用属性奖励，但不处理技能解锁
         character.ApplyReward(reward);
-        
+
+        // 技能解锁单独处理（不在角色奖励中处理）
+        if (reward.skillUnlocks != null && reward.skillUnlocks.Count > 0)
+        {
+            Debug.LogWarning($"[奖励应用] 警告: {character.name} 的奖励中包含技能解锁，应该单独处理！");
+        }
+
         if (logRewards)
         {
-            Debug.Log($"[奖励应用] {character.name} 获得:\n{reward.GetDescription()}");
+            Debug.Log($"[奖励应用] {character.name} 获得属性奖励");
         }
     }
-    
+
     /// <summary>
     /// 应用智力加成到奖励
     /// </summary>
@@ -549,95 +638,39 @@ public class RewardSystem : MonoBehaviour
     }
     
     // ===== 工具方法 =====
-    
+
     private void ShowRewardNotification(RewardAttributes reward)
     {
-        string message = "🎁 获得战斗奖励！\n" + reward.GetDescription();
+        string message = "获得战斗奖励！\n" + reward.GetDescription();
         Debug.Log(message);
-        
-        // 可在此处调用UI显示
-        // UIManager.Instance.ShowNotification(message, 3f);
-    }
     
-    /// <summary>
-    /// 更改分配模式
-    /// </summary>
-    public void SetDistributionMode(RewardDistributionMode newMode)
-    {
-        distributionMode = newMode;
-        Debug.Log($"[奖励系统] 分配模式已更改为: {newMode}");
-    }
-    
-    /// <summary>
-    /// 获取当前分配模式的描述
-    /// </summary>
-    public string GetDistributionModeDescription()
-    {
-        return distributionMode switch
+        // 立即显示奖励信息
+        if (UIManager.Instance != null)
         {
-            RewardDistributionMode.Equal => "平均分配 - 所有存活角色平分奖励",
-            RewardDistributionMode.Smart => "智能分配 - 根据智力比例分配奖励",
-            RewardDistributionMode.Focused => "专注分配 - 智力最高的角色获得大部分奖励",
-            _ => "未知分配模式"
-        };
-    }
-    
-    /// <summary>
-    /// 测试分配功能
-    /// </summary>
-    public void TestDistribution(List<Character> testParty, int totalReward = 100)
-    {
-        if (testParty == null || testParty.Count == 0)
-        {
-            Debug.LogWarning("[测试] 测试队伍为空");
-            return;
+            UIManager.Instance.Log("=== 奖励详情 ===");
+        
+            // 逐行显示奖励，避免信息淹没
+            if (reward.strengthBonus > 0) 
+                UIManager.Instance.Log($"力量 +{reward.strengthBonus}");
+            if (reward.agilityBonus > 0) 
+                UIManager.Instance.Log($"敏捷 +{reward.agilityBonus}");
+            if (reward.intelligenceBonus > 0) 
+                UIManager.Instance.Log($"智力 +{reward.intelligenceBonus}");
+            if (reward.healthBonus > 0) 
+                UIManager.Instance.Log($"生命值 +{reward.healthBonus}");
+            if (reward.experienceBonus > 0) 
+                UIManager.Instance.Log($"经验值 +{reward.experienceBonus}");
+        
+            // 技能解锁特殊显示（但不在UI中立即解锁）
+            if (reward.skillUnlocks.Count > 0)
+            {
+                // 只显示技能解锁信息，不在这里立即解锁
+                foreach (var skill in reward.skillUnlocks)
+                {
+                    string skillName = SkillSystem.GetSkillName(skill);
+                    UIManager.Instance.Log($" 解锁了技能: {skillName}");
+                }
+            }
         }
-        
-        Debug.Log($"=== 测试奖励分配 ===");
-        Debug.Log($"分配模式: {distributionMode}");
-        Debug.Log($"队伍成员: {testParty.Count}人");
-        
-        foreach (var character in testParty)
-        {
-            Debug.Log($"- {character.name}: 智力{character.Intelligence}");
-        }
-        
-        // 创建测试奖励
-        RewardAttributes testReward = new RewardAttributes
-        {
-            strengthBonus = totalReward,
-            agilityBonus = totalReward,
-            intelligenceBonus = totalReward,
-            experienceBonus = totalReward * 2
-        };
-        
-        // 保存原始属性
-        Dictionary<Character, (int str, int agi, int intel, int exp)> originalStats = new();
-        foreach (var character in testParty)
-        {
-            originalStats[character] = (
-                character.Strength, 
-                character.Agility, 
-                character.Intelligence, 
-                character.Experience
-            );
-        }
-        
-        // 执行分配
-        DistributeRewards(testParty, testReward);
-        
-        Debug.Log($"\n=== 分配结果 ===");
-        foreach (var character in testParty)
-        {
-            var original = originalStats[character];
-            int strGain = character.Strength - original.str;
-            int agiGain = character.Agility - original.agi;
-            int intGain = character.Intelligence - original.intel;
-            int expGain = character.Experience - original.exp;
-            
-            Debug.Log($"{character.name}: 力量+{strGain}, 敏捷+{agiGain}, 智力+{intGain}, 经验+{expGain}");
-        }
-        
-        Debug.Log($"=== 测试完成 ===");
     }
 }

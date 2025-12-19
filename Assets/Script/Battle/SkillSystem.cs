@@ -3,10 +3,34 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 技能系统 - 魔力消耗版
+/// 技能系统 - 简化版（一次性Buff/Debuff）
 /// </summary>
 public static class SkillSystem
 {
+    // ===== 技能分类方法 =====
+    
+    /// <summary>
+    /// 判断技能是否为魔法技能
+    /// </summary>
+    public static bool IsMagicSkill(SkillType skillType)
+    {
+        switch (skillType)
+        {
+            case SkillType.Heal:
+            case SkillType.Buff:
+            case SkillType.Debuff:
+            case SkillType.AOE:
+            case SkillType.Ultimate:
+                return true;
+            case SkillType.NormalAttack:
+            case SkillType.HeavyAttack:
+            default:
+                return false;
+        }
+    }
+    
+    // ===== 原有的 ExecuteSkill 方法 =====
+    
     /// <summary>
     /// 执行技能效果（检查魔力消耗）
     /// </summary>
@@ -92,7 +116,8 @@ public static class SkillSystem
         
         if (AttributeCheck.DoesAttackHit(user, target))
         {
-            int dmg = AttributeCheck.CalculateDamage(user, target);
+            // 使用有效攻击力（包含Buff）
+            int dmg = AttributeCheck.CalculateDamage(user, target); // 暂时使用原有方法
             ApplyDamageWithDefense(user, target, dmg, battleManager, "普通攻击");
         }
         else
@@ -131,35 +156,45 @@ public static class SkillSystem
     {
         if (target == null) target = user;
         
-        int buffStrength = AttributeCheck.CalculateStatusEffectStrength(user);
-        UIManager.Instance.Log($"{user.name} 使用【力量强化】，{target.name} 的攻击力提升了 {buffStrength} 点！");
+        // 计算增益效果强度
+        int buffStrength = CalculateBuffStrength(user);
         
-        // 这里可以添加实际的buff实现
-        // target.AddBuff("AttackUp", buffStrength, 3);
+        // 应用攻击Buff（永久生效直到被清除或战斗结束）
+        target.ApplyAttackBuff(buffStrength);
+        
+        string intInfo = user.Intelligence > 20 ? 
+            $"\n{user.name} 的高智力增强了增益效果！" : "";
+        
+        UIManager.Instance.Log($"{user.name} 使用【力量强化】，{target.name} 的攻击力提升了 {buffStrength}%！{intInfo}");
     }
     
     private static void ExecuteDebuff(Character user, Character target, BattleManager battleManager)
     {
         if (target == null) return;
         
+        // 检查是否命中（智力对抗）
         if (AttributeCheck.DoesStatusEffectHit(user, target))
         {
-            int debuffStrength = AttributeCheck.CalculateStatusEffectStrength(user);
-            UIManager.Instance.Log($"{user.name} 使用【虚弱诅咒】，{target.name} 的防御力降低了 {debuffStrength} 点！");
+            // 计算减益效果强度
+            int debuffStrength = CalculateDebuffStrength(user, target);
             
+            // 应用防御Debuff（永久生效直到被清除或战斗结束）
+            target.ApplyDefenseBuff(-debuffStrength); // 使用负数表示降低
+            
+            string extraEffect = "";
             if (user.Intelligence > 20)
             {
-                UIManager.Instance.Log($"{user.name} 的高智力增强了诅咒效果！");
+                // 高智力额外降低速度
+                int speedDebuff = Mathf.RoundToInt(debuffStrength * 0.5f);
+                target.ApplySpeedBuff(-speedDebuff);
+                extraEffect = $"\n同时降低了 {target.name} 的速度！";
             }
+            
+            UIManager.Instance.Log($"{user.name} 使用【虚弱诅咒】，{target.name} 的防御力降低了 {debuffStrength}%！{extraEffect}");
         }
         else
         {
             UIManager.Instance.Log($"{target.name} 抵抗了 {user.name} 的【虚弱诅咒】！");
-            
-            if (target.Intelligence > 15)
-            {
-                UIManager.Instance.Log($"{target.name} 的高智力提供了强大的魔法抗性！");
-            }
         }
     }
     
@@ -201,13 +236,7 @@ public static class SkillSystem
         {
             int dmg = AttributeCheck.CalculateSkillDamage(user, target, SkillType.Ultimate);
             
-            // 终极技能无视防御
-            if (target.isDefeated)
-            {
-                target.isDefeated = false;
-                UIManager.Instance.Log($"{target.name} 的防御被终极技能穿透！");
-            }
-            
+            // 终极技能无视防御（包括防御Buff）
             target.TakeDamage(dmg);
             
             string intBonus = user.Intelligence > 25 ? 
@@ -224,11 +253,6 @@ public static class SkillSystem
         else
         {
             UIManager.Instance.Log($"{user.name} 的【终极技】被 {target.name} 的魔法护盾抵消！");
-            
-            if (target.Intelligence > 20)
-            {
-                UIManager.Instance.Log($"{target.name} 的高智力创造了强大的魔法护盾！");
-            }
         }
         
         yield return new WaitForSeconds(0.5f);
@@ -239,6 +263,7 @@ public static class SkillSystem
     private static void ApplyDamageWithDefense(Character attacker, Character defender, int damage, 
                                               BattleManager battleManager, string skillName)
     {
+        // 防御姿态（isDefeated）
         if (defender.isDefeated)
         {
             damage /= 2;
@@ -258,6 +283,37 @@ public static class SkillSystem
         {
             UIManager.Instance.Log($"{defender.name} 已经倒下！");
         }
+    }
+    
+    // ===== Buff/Debuff强度计算 =====
+    
+    /// <summary>
+    /// 计算增益效果强度
+    /// </summary>
+    private static int CalculateBuffStrength(Character user)
+    {
+        // 基础值 + 智力影响
+        int baseStrength = 20; // 基础提升20%
+        int intelligenceBonus = Mathf.Min(user.Intelligence / 2, 30); // 每2点智力增加1%，最高30%
+        
+        return baseStrength + intelligenceBonus; // 20%-50%
+    }
+    
+    /// <summary>
+    /// 计算减益效果强度
+    /// </summary>
+    private static int CalculateDebuffStrength(Character user, Character target)
+    {
+        // 基础值
+        int baseStrength = 25; // 基础降低25%
+        
+        // 施法者智力加成
+        int casterBonus = Mathf.Min(user.Intelligence / 3, 20); // 每3点智力增加1%，最高20%
+        
+        // 目标智力抵抗
+        int targetResistance = Mathf.Min(target.Intelligence / 5, 15); // 每5点智力减少1%，最高15%
+        
+        return Mathf.Max(15, baseStrength + casterBonus - targetResistance); // 最低15%
     }
     
     // ===== 公共方法 =====
@@ -281,19 +337,19 @@ public static class SkillSystem
     }
     
     /// <summary>
-    /// 获取技能描述（包含魔力消耗）
+    /// 获取技能描述
     /// </summary>
     public static string GetSkillDescription(SkillType skillType, Character user = null)
     {
         string description = skillType switch
         {
-            SkillType.NormalAttack => "基础物理攻击\n伤害: 力量 × 1\n命中: 力量 vs 敏捷",
-            SkillType.HeavyAttack => "强力物理攻击\n伤害: 力量 × 1.5\n命中: 力量 vs 敏捷",
-            SkillType.Heal => "恢复目标生命值\n治疗量: 智力 × 3\n必中技能",
-            SkillType.Buff => "提升目标攻击力\n效果: 智力影响强度\n命中: 智力 vs 智力",
-            SkillType.Debuff => "降低目标防御力\n效果: 智力影响强度\n命中: 智力 vs 智力",
-            SkillType.AOE => "攻击所有敌人\n伤害: 智力 × 1.4(分摊)\n命中: 智力 vs 敏捷",
-            SkillType.Ultimate => "毁灭性魔法打击\n伤害: 智力 × 4\n命中: 智力 vs 敏捷(较低)",
+            SkillType.NormalAttack => "基础物理攻击",
+            SkillType.HeavyAttack => "强力物理攻击，伤害更高",
+            SkillType.Heal => "恢复目标生命值，智力影响治疗量",
+            SkillType.Buff => "提升目标攻击力，智力增强效果",
+            SkillType.Debuff => "降低目标防御力，智力对抗命中",
+            SkillType.AOE => "攻击所有敌人",
+            SkillType.Ultimate => "毁灭性魔法打击，无视防御",
             _ => "未知技能"
         };
         
@@ -302,31 +358,9 @@ public static class SkillSystem
         {
             int manaCost = AttributeCheck.CalculateManaCost(user, skillType);
             description += $"\n魔力消耗: {manaCost}点";
-            
-            // 显示当前魔力是否足够
-            if (AttributeCheck.HasEnoughMana(user, skillType))
-            {
-                description += " ✓";
-            }
-            else
-            {
-                description += " ✗";
-            }
         }
         
         return description;
-    }
-    
-    /// <summary>
-    /// 判断技能是否为魔法技能
-    /// </summary>
-    public static bool IsMagicSkill(SkillType skillType)
-    {
-        return skillType switch
-        {
-            SkillType.Heal or SkillType.Buff or SkillType.Debuff or SkillType.AOE or SkillType.Ultimate => true,
-            _ => false
-        };
     }
     
     /// <summary>
@@ -335,44 +369,6 @@ public static class SkillSystem
     public static string GetSkillPrimaryAttribute(SkillType skillType)
     {
         return IsMagicSkill(skillType) ? "智力" : "力量";
-    }
-    
-    /// <summary>
-    /// 获取角色推荐技能（基于属性和当前魔力）
-    /// </summary>
-    public static List<SkillType> GetRecommendedSkillsForCharacter(Character character)
-    {
-        List<SkillType> recommended = new List<SkillType> { SkillType.NormalAttack };
-        
-        // 检查每个技能的魔力消耗
-        var allSkills = new SkillType[] {
-            SkillType.HeavyAttack, SkillType.Heal, SkillType.Buff,
-            SkillType.Debuff, SkillType.AOE, SkillType.Ultimate
-        };
-        
-        foreach (var skill in allSkills)
-        {
-            // 检查属性要求
-            bool meetsAttribute = true;
-            if (skill == SkillType.AOE || skill == SkillType.Ultimate)
-            {
-                meetsAttribute = character.Intelligence > 15;
-            }
-            else if (skill == SkillType.HeavyAttack)
-            {
-                meetsAttribute = character.Strength > 18;
-            }
-            
-            // 检查魔力是否足够
-            bool hasEnoughMana = AttributeCheck.HasEnoughMana(character, skill);
-            
-            if (meetsAttribute && hasEnoughMana)
-            {
-                recommended.Add(skill);
-            }
-        }
-        
-        return recommended;
     }
     
     /// <summary>
@@ -391,5 +387,80 @@ public static class SkillSystem
             SkillType.Ultimate => 25,
             _ => 5
         };
+    }
+     public static List<SkillType> GetRecommendedSkillsForCharacter(Character character)
+    {
+        List<SkillType> recommendedSkills = new List<SkillType>();
+        
+        // 普通攻击总是推荐
+        recommendedSkills.Add(SkillType.NormalAttack);
+        
+        // 检查每个技能的属性要求和魔力消耗
+        var allSkills = new SkillType[] 
+        {
+            SkillType.HeavyAttack,
+            SkillType.Heal,
+            SkillType.Buff,
+            SkillType.Debuff,
+            SkillType.AOE,
+            SkillType.Ultimate
+        };
+        
+        foreach (var skill in allSkills)
+        {
+            bool meetsRequirements = true;
+            
+            // 检查属性要求
+            switch (skill)
+            {
+                case SkillType.HeavyAttack:
+                    // 重击需要较高力量
+                    if (character.Strength < 15)
+                        meetsRequirements = false;
+                    break;
+                    
+                case SkillType.Heal:
+                case SkillType.Buff:
+                case SkillType.Debuff:
+                    // 魔法技能需要一定智力
+                    if (character.Intelligence < 10)
+                        meetsRequirements = false;
+                    break;
+                    
+                case SkillType.AOE:
+                    // AOE需要较高智力
+                    if (character.Intelligence < 15)
+                        meetsRequirements = false;
+                    break;
+                    
+                case SkillType.Ultimate:
+                    // 终极技能需要很高智力
+                    if (character.Intelligence < 20)
+                        meetsRequirements = false;
+                    break;
+            }
+            
+            // 检查魔力是否足够
+            if (meetsRequirements)
+            {
+                bool hasEnoughMana = AttributeCheck.HasEnoughMana(character, skill);
+                if (!hasEnoughMana)
+                {
+                    Debug.Log($"{character.name} 魔力不足，无法使用{GetSkillName(skill)}");
+                }
+                else
+                {
+                    recommendedSkills.Add(skill);
+                }
+            }
+        }
+        
+        Debug.Log($"{character.name} 的推荐技能: {recommendedSkills.Count}个");
+        foreach (var skill in recommendedSkills)
+        {
+            Debug.Log($"  - {GetSkillName(skill)}");
+        }
+        
+        return recommendedSkills;
     }
 }

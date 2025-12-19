@@ -1230,7 +1230,7 @@ GameObject:
   - component: {fileID: 1186435855}
   - component: {fileID: 1186435854}
   - component: {fileID: 1186435853}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: TeleportPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1251,7 +1251,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   loadEventSO: {fileID: 11400000, guid: f3f5b4d70bfe79f4f9558303903b51d1, type: 2}
   sceneToGo: {fileID: 11400000, guid: 11c0f3cb680b8fe4db29a61d10f9b4ae, type: 2}
-  positionToGo: {x: 0, y: 0, z: 0}
+  positionToGo: {x: -3.65, y: -0.17, z: 0}
 --- !u!61 &1186435854
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -1304,6 +1304,149 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1186435852}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1189580215
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1189580220}
+  - component: {fileID: 1189580219}
+  - component: {fileID: 1189580218}
+  - component: {fileID: 1189580217}
+  - component: {fileID: 1189580216}
+  m_Layer: 0
+  m_Name: ChestMob
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1189580216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1189580215}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fad789490d8a8cd438c8835295fc53fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  currentState: 0
+  stateSequence: 
+  currentPhase: 1
+  maxPhases: 3
+  healthPercentageForNextPhase: 0.5
+  turnsInCurrentState: 0
+  availableSkills: 
+  skillCooldown: 2
+  aggressiveThreshold: 0.7
+  defensiveThreshold: 0.3
+  normalAttackChance: 1
+  heavyAttackChance: 0
+  skillChance: 0
+--- !u!114 &1189580217
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1189580215}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8660704ed77d1844ebf307145e7ca217, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  baseReward:
+    strengthBonus: 1000
+    agilityBonus: 0
+    intelligenceBonus: 0
+    manaBonus: 0
+    healthBonus: 0
+    critChanceBonus: 0
+    experienceBonus: 1000
+    skillUnlocks: 
+    grantsLevelUp: 0
+  useRandomRewards: 0
+  minStrengthBonus: 0
+  maxStrengthBonus: 2
+  minAgilityBonus: 0
+  maxAgilityBonus: 2
+  minHealthBonus: 0
+  maxHealthBonus: 10
+  minExperienceBonus: 5
+  maxExperienceBonus: 20
+--- !u!114 &1189580218
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1189580215}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c3f83ad873a5144399c0fd157fefd30, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  stats: {fileID: 11400000, guid: bd5d6cc5938e84b479e0a0c98b7010e1, type: 2}
+  isDefeated: 0
+  attackBuff: 0
+  defenseBuff: 0
+  speedBuff: 0
+  maxMana: 0
+  currentMana: 0
+  experience: 0
+  level: 1
+  _bonusStrength: 0
+  _bonusAgility: 0
+  _bonusIntelligence: 0
+  _bonusMaxHealth: 0
+  _bonusMaxMana: 0
+  _bonusCritChance: 0
+  unlockedSkills: 
+  PortraitImage: {fileID: 0}
+  HealthBar: {fileID: 0}
+  ManaBar: {fileID: 0}
+  NameText: {fileID: 0}
+  HpText: {fileID: 0}
+  ManaText: {fileID: 0}
+  StrengthText: {fileID: 0}
+  AgilityText: {fileID: 0}
+  IntelligenceText: {fileID: 0}
+  LevelText: {fileID: 0}
+  BuffText: {fileID: 0}
+  loadFromSaveOnStart: 1
+--- !u!225 &1189580219
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1189580215}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!4 &1189580220
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1189580215}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -1935,11 +2078,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   dialog:
     lines:
-    - "\u4E00\u4E2A\u4FDD\u9669\u67DC"
-    - "\u4E0A\u9762\u5199\u7740\u201Cbirthday\""
-    - "\u6709\u5BC6\u7801\u9501\uFF0C\u4F60\u6253\u4E0D\u5F00"
-  triggerBattleAfterDialog: 0
-  enemyParty: []
+    - "\u6211\u53BB\uFF0C\u5B9D\u7BB1\u602A"
+  triggerBattleAfterDialog: 1
+  enemyParty:
+  - {fileID: 1189580218}
   battleStartDelay: 0.5
   deactivateAfterBattle: 1
   destroyEnemiesAfterBattle: 1
@@ -2905,3 +3047,4 @@ SceneRoots:
   - {fileID: 127066108}
   - {fileID: 1181960246}
   - {fileID: 1186435855}
+  - {fileID: 1189580220}
