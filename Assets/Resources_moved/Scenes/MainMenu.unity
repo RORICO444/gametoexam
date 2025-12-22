@@ -206,7 +206,7 @@ MonoBehaviour:
   healthBonus: 30
   manaBonus: 0
   critBonus: 20
-  startingSkills: 0100000003000000
+  startingSkills: 
 --- !u!212 &849174605
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -816,7 +816,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ff48c4877565ab548afe53b347b10f89, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  continueButton: {fileID: 0}
 --- !u!1 &1943565146
 GameObject:
   m_ObjectHideFlags: 0

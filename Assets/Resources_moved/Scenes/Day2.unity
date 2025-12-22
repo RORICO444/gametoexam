@@ -1362,16 +1362,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stats: {fileID: 11400000, guid: bd5d6cc5938e84b479e0a0c98b7010e1, type: 2}
   isDefeated: 0
+  attackBuff: 0
+  defenseBuff: 0
+  speedBuff: 0
   maxMana: 0
   currentMana: 0
-  bonusStrength: 0
-  bonusAgility: 0
-  bonusIntelligence: 0
-  bonusMaxHealth: 0
-  bonusMaxMana: 0
-  bonusCritChance: 0
   experience: 0
   level: 1
+  _bonusStrength: 0
+  _bonusAgility: 0
+  _bonusIntelligence: 0
+  _bonusMaxHealth: 0
+  _bonusMaxMana: 0
+  _bonusCritChance: 0
+  unlockedSkills: 
   PortraitImage: {fileID: 0}
   HealthBar: {fileID: 0}
   ManaBar: {fileID: 0}
@@ -1382,6 +1386,8 @@ MonoBehaviour:
   AgilityText: {fileID: 0}
   IntelligenceText: {fileID: 0}
   LevelText: {fileID: 0}
+  BuffText: {fileID: 0}
+  loadFromSaveOnStart: 1
 --- !u!225 &282954261
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -2219,16 +2225,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stats: {fileID: 11400000, guid: bd5d6cc5938e84b479e0a0c98b7010e1, type: 2}
   isDefeated: 0
+  attackBuff: 0
+  defenseBuff: 0
+  speedBuff: 0
   maxMana: 0
   currentMana: 0
-  bonusStrength: 0
-  bonusAgility: 0
-  bonusIntelligence: 0
-  bonusMaxHealth: 0
-  bonusMaxMana: 0
-  bonusCritChance: 0
   experience: 0
   level: 1
+  _bonusStrength: 0
+  _bonusAgility: 0
+  _bonusIntelligence: 0
+  _bonusMaxHealth: 0
+  _bonusMaxMana: 0
+  _bonusCritChance: 0
+  unlockedSkills: 
   PortraitImage: {fileID: 0}
   HealthBar: {fileID: 0}
   ManaBar: {fileID: 0}
@@ -2239,6 +2249,8 @@ MonoBehaviour:
   AgilityText: {fileID: 0}
   IntelligenceText: {fileID: 0}
   LevelText: {fileID: 0}
+  BuffText: {fileID: 0}
+  loadFromSaveOnStart: 1
 --- !u!225 &1303430919
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -2660,16 +2672,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stats: {fileID: 11400000, guid: bd56395e94d63024594dca7b04aa86b8, type: 2}
   isDefeated: 0
+  attackBuff: 0
+  defenseBuff: 0
+  speedBuff: 0
   maxMana: 0
   currentMana: 0
-  bonusStrength: 0
-  bonusAgility: 0
-  bonusIntelligence: 0
-  bonusMaxHealth: 0
-  bonusMaxMana: 0
-  bonusCritChance: 0
   experience: 0
   level: 1
+  _bonusStrength: 0
+  _bonusAgility: 0
+  _bonusIntelligence: 0
+  _bonusMaxHealth: 0
+  _bonusMaxMana: 0
+  _bonusCritChance: 0
+  unlockedSkills: 
   PortraitImage: {fileID: 0}
   HealthBar: {fileID: 0}
   ManaBar: {fileID: 0}
@@ -2680,6 +2696,8 @@ MonoBehaviour:
   AgilityText: {fileID: 0}
   IntelligenceText: {fileID: 0}
   LevelText: {fileID: 0}
+  BuffText: {fileID: 0}
+  loadFromSaveOnStart: 1
 --- !u!225 &1947079572
 CanvasGroup:
   m_ObjectHideFlags: 0
